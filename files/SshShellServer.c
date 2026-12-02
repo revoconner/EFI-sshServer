@@ -84,13 +84,32 @@ static void ToAscii(const CHAR16 *s, char *d, UINTN cap)
     d[i] = 0;
 }
 
-static void Usage(void)
+static BOOLEAN Eq16(const CHAR16 *a, const char *b)
 {
-    Print("Usage: SshShell.efi [-p port] [-u user] [-w password] [-s \\path\\Shell.efi] [-o \"shell options\"] [-d]\n");
-    Print("  Defaults: port %u, user %s, shell options \"%s\"\n", SSH_DEFAULT_PORT, SSH_DEFAULT_USER, SSH_DEFAULT_SHELL_OPTS);
+    while (*a != 0 && *a == (CHAR16)(unsigned char)*b) {
+        a++;
+        b++;
+    }
+    return (BOOLEAN)(*a == 0 && *b == 0);
 }
 
-static BOOLEAN ParseArgs(void)
+static void Version(void)
+{
+    Print("sshd version-" SSH_APP_VERSION "\n");
+}
+
+/* The Shell answers "sshd -?" by itself from sshd.man and never passes -? on, so keep the wording in genman.py the same as here. */
+static void Usage(void)
+{
+    Version();
+    Print("ssh server for the UEFI shell by www.revoconner.com\n");
+    Print("Usage: sshd.efi [-p port] [-u user] [-w password] [-s \\path\\Shell.efi] [-o \"shell options\"] [-d] [-v]\n");
+    Print("  Defaults: port %u, user %s, pass %s, shell options \"%s\"\n", SSH_DEFAULT_PORT, SSH_DEFAULT_USER, SSH_DEFAULT_PASS, SSH_DEFAULT_SHELL_OPTS);
+    Print("  Example: sshd.efi -u user -w 1234 -s \\EFI\\Tools\\Shell.efi -p 22\n");
+}
+
+/* Returns 1 to run the server, 0 when help or the version was printed, -1 on a bad command line. */
+static int ParseArgs(void)
 {
     EFI_LOADED_IMAGE_PROTOCOL *li = NULL;
     CHAR16 *opts;
@@ -111,7 +130,7 @@ static BOOLEAN ParseArgs(void)
     mCfg.ShellOpts[i] = 0;
 
     if (EFI_ERROR(gBS->HandleProtocol(gImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&li)) || li == NULL || li->LoadOptions == NULL || li->LoadOptionsSize < 2) {
-        return TRUE;
+        return 1;
     }
     opts = li->LoadOptions;
     StrCpy16(buf, opts, li->LoadOptionsSize / 2 < 512 ? li->LoadOptionsSize / 2 + 1 : 512);
@@ -147,9 +166,13 @@ static BOOLEAN ParseArgs(void)
         if (a[0] != '-') {
             continue;
         }
-        if (a[1] == 'h' || a[1] == '?') {
+        if (Eq16(a, "-h") || Eq16(a, "--help") || Eq16(a, "-?")) {
             Usage();
-            return FALSE;
+            return 0;
+        }
+        if (Eq16(a, "-v")) {
+            Version();
+            return 0;
         }
         if (a[1] == 'd') {
             gDebug = TRUE;
@@ -157,7 +180,7 @@ static BOOLEAN ParseArgs(void)
         }
         if (i + 1 >= argc) {
             Usage();
-            return FALSE;
+            return -1;
         }
         switch (a[1]) {
         case 'p':
@@ -178,13 +201,13 @@ static BOOLEAN ParseArgs(void)
             break;
         default:
             Usage();
-            return FALSE;
+            return -1;
         }
     }
     if (mCfg.Port == 0) {
         mCfg.Port = SSH_DEFAULT_PORT;
     }
-    return TRUE;
+    return 1;
 }
 
 /* Shell launch */
@@ -394,10 +417,12 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
     NET_CONN     *conn;
     CONSOLE_SHIM *shim;
     UINTN         failures = 0;
+    int           args;
 
     RtInit(ImageHandle, SystemTable);
-    if (!ParseArgs()) {
-        return EFI_INVALID_PARAMETER;
+    args = ParseArgs();
+    if (args <= 0) {
+        return args < 0 ? EFI_INVALID_PARAMETER : EFI_SUCCESS;
     }
     gBS->SetWatchdogTimer(0, 0, 0, NULL);
 
@@ -456,7 +481,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable)
                 st = LaunchShell();
                 ShimRemove(shim);
                 if (EFI_ERROR(st)) {
-                    static const char msg[] = "\r\nNo UEFI Shell image could be started on this system. Put Shell.efi next to SshShell.efi or pass -s.\r\n";
+                    static const char msg[] = "\r\nNo UEFI Shell image could be started on this system. Put Shell.efi next to sshd.efi or pass -s.\r\n";
                     Print("Could not start a Shell: %r\n", st);
                     SshWrite(ssh, (const UINT8 *)msg, sizeof(msg) - 1);
                 }

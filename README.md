@@ -2,7 +2,7 @@
 
 First working implementation of SSH server inside UEFI pre boot shell environment. Tested on Hypervisor type 1 and type 2.
 
-`SshShell [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d]`
+`sshd [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d] [-v]`
 
 <img width="1280" height="640" alt="image" src="https://github.com/user-attachments/assets/9e259672-7970-4062-bf81-30388beac301" />
 
@@ -10,7 +10,7 @@ First working implementation of SSH server inside UEFI pre boot shell environmen
 **Defaults**:
 - port: 22
 - user: admin
-- password: admin
+- password: 1234
 - path: unmapped
 - debug (d): off
 
@@ -26,9 +26,10 @@ First working implementation of SSH server inside UEFI pre boot shell environmen
 | `uefirt.c` / `.h` | globals, tiny `Print`, allocation, entropy, the C library subset wolfCrypt wants |
 | `include/` | freestanding `string.h`, `stdlib.h`, `ctype.h` and friends for the UEFI build |
 | `user_settings.h` | wolfCrypt configuration for the freestanding build |
-| `config.h` | defaults: port, user, password, nested Shell options |
+| `config.h` | defaults: port, user, password, nested Shell options, version |
 | `hostkey.h` | generated ed25519 host key seed, created by `genkey.py` on first build |
-| `build.cmd` | builds `build\SshShell.efi` |
+| `build.cmd` | builds `build\sshd.efi` and `build\sshd.man` |
+| `genman.py` | writes `sshd.man`, the text the Shell prints for `sshd -?`, from `config.h` |
 | `test/` | native Windows harness that runs `ssh.c` against real SSH clients |
 | `SshShell.inf` | leftover from the EDK2 sketch, not used by this build |
 
@@ -50,16 +51,18 @@ Networking must be up before the listener can bind. From the Shell on the target
 
 ```
 Shell> ifconfig -s eth0 dhcp
-Shell> SshShell.efi
+Shell> sshd
 ```
 
 Options:
 
 ```
-SshShell.efi [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d]
+sshd.efi [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d] [-v]
 ```
 
-Defaults are port 22, user `admin`, password `admin`, and the nested Shell gets `-nostartup`. `-d` traces every packet and TCP transfer on the local console, useful when a client hangs. Press ESC or `q` on the local console while the server is waiting for a client to stop it.
+Defaults are port 22, user `admin`, password `1234`, and the nested Shell gets `-nostartup`. `-v` prints the version, `-h` or `--help` prints the usage text. `-d` traces every packet and TCP transfer on the local console, useful when a client hangs. Press ESC or `q` on the local console while the server is waiting for a client to stop it.
+
+`sshd -?` works too, but the Shell handles it by itself: it runs `help sshd` and prints `sshd.man`, so keep that file next to `sshd.efi`. It is found when `sshd` is started by its bare name from the current directory or from the Shell `path`.
 
 From a workstation:
 
@@ -73,7 +76,7 @@ Algorithms offered: `curve25519-sha256` (plus the `@libssh.org` alias), `ssh-ed2
 
 1. `-s` path if given
 2. the Shell embedded in a firmware volume (standard ShellPkg file GUID, works on OVMF and most EDK2 firmwares)
-3. files on the volume `SshShell.efi` was loaded from, in this order: `Shell.efi` and `shellx64.efi` next to `SshShell.efi`, then `\Shell.efi`, `\shellx64.efi`, `\EFI\Shell.efi`, `\EFI\shellx64.efi`, `\EFI\Boot\Shell.efi`, `\EFI\Boot\shellx64.efi`, `\EFI\Tools\Shell.efi`
+3. files on the volume `sshd.efi` was loaded from, in this order: `Shell.efi` and `shellx64.efi` next to `sshd.efi`, then `\Shell.efi`, `\shellx64.efi`, `\EFI\Shell.efi`, `\EFI\shellx64.efi`, `\EFI\Boot\Shell.efi`, `\EFI\Boot\shellx64.efi`, `\EFI\Tools\Shell.efi`
 
 Hyper-V firmware has no Shell in its volumes, so on that VM the file fallback is what gets used.
 

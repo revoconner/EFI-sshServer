@@ -72,7 +72,7 @@ __attribute__((noinline)) void RtBacktrace(const char *why)
     UINTN  text = mImageBase + 0x1000;
     UINTN  textEnd = mImageBase + mImageSize;
     int    i, shown = 0;
-    Print("BUG: %s\nStack scan (offsets into SshShell.efi, newest first):\n", why);
+    Print("BUG: %s\nStack scan (offsets into sshd.efi, newest first):\n", why);
     for (i = 0; i < 6000 && shown < 40; i++) {
         UINTN v = p[i];
         if (v >= text && v < textEnd) {
