@@ -4,7 +4,7 @@ First working implementation of SSH server inside UEFI pre boot shell environmen
 
 `sshd [-p port] [-u username] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d] [-v]`
 
-<img width="1280" height="640" alt="image" src="https://github.com/user-attachments/assets/9e259672-7970-4062-bf81-30388beac301" />
+<img width="500px" height="auto" alt="banner" src="https://raw.githubusercontent.com/revoconner/EFI-sshServer/refs/heads/v1.1.0/LongBanner.jpg" />
 
 **This README.md user centric. Please refer to DEVELOPMENT.md if you want to build yourself**
 
