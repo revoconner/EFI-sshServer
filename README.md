@@ -1,19 +1,12 @@
 # UEFI x64 SSH Shell server - sshd
-
-First working implementation of SSH server inside UEFI pre boot shell environment. Tested on Hypervisor type 1 and type 2.
+First working implementation of SSH server inside UEFI pre boot shell environment for x64. Tested on Hypervisor type 1 and type 2 on x64 host, and arm64 hosts on type 2.
 
 `sshd [-p port] [-u username] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d] [-v]`
 
 <img width="500px" height="auto" alt="banner" src="https://raw.githubusercontent.com/revoconner/EFI-sshServer/refs/heads/v1.1.0/LongBanner.jpg" />
 
-**This README.md user centric. Please refer to DEVELOPMENT.md if you want to build yourself**
-
-**Defaults**:
-- port: 22
-- user: admin
-- password: 1234
-- path: unmapped
-- debug (d): off
+**This README.md user centric.** 
+Please refer to [DEVELOPMENT.md](DEVELOPMENT.md) if you want to build yourself
 
 ## How to Run
 **Download the binaries (sshd.efi and sshd.man) from the release section**
@@ -23,8 +16,6 @@ sshd.efi [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell optio
 
 sshd.efi -p 22 -u username -w pasword
 ```
-Connect from a ssh client with `ssh username@ipv4 -p port` as usual.
-Example: `C:\ssh admin@192.168.50.18 -p 22`
 
 Defaults are:
 - port `22`
@@ -32,6 +23,13 @@ Defaults are:
 - password `1234`,
 - nested Shell gets `-nostartup`
 - if the shell is in PATH (usually is), setting shell is not needed, unless you want some different shell.
+- debug off
+- shell unmapped (more info below)
+
+### Client connection
+Connect from a ssh client with `ssh username@ipv4 -p port` as usual.
+Example: `C:\ssh admin@192.168.50.18 -p 22`
+
 
 ### Other options
 - **For help**: type `sshd.efi -h` or `sshd.efi --help` or `sshd -?`
