@@ -5,8 +5,8 @@ build.cmd
 /*
 !files/
 !LICENSE
-!EFI_Banner.jpg
 !README.md
 !DEVELOPMENT.md
+!*.jpg
 
 
