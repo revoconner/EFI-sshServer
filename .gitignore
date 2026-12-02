@@ -1,3 +1,10 @@
-
-wolfssl-5.9.2
+files/build.cmd
+wolfssl-5.9.2_not_my_project/*
 files/build
+/*
+!files/
+!LICENSE
+!EFI_Banner.jpg
+!README.md
+
+files\build.cmd
