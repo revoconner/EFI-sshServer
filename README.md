@@ -1,96 +1,86 @@
-# UEFI x64 SSH Shell server
+# UEFI x64 SSH Shell server - sshd
 
 First working implementation of SSH server inside UEFI pre boot shell environment. Tested on Hypervisor type 1 and type 2.
 
-`SshShell [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d]`
+`sshd [-p port] [-u username] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d] [-v]`
 
 <img width="1280" height="640" alt="image" src="https://github.com/user-attachments/assets/9e259672-7970-4062-bf81-30388beac301" />
 
+**This README.md user centric. Please refer to DEVELOPMENT.md if you want to build yourself**
 
 **Defaults**:
 - port: 22
 - user: admin
-- password: admin
+- password: 1234
 - path: unmapped
 - debug (d): off
 
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `SshShellServer.c` | entry point, argument parsing, accept loop, nested Shell launch |
-| `ssh.c` / `ssh.h` | SSH 2.0 transport, key exchange, password auth, session channel |
-| `net.c` / `net.h` | TCP4 listener and connection on top of `EFI_TCP4_PROTOCOL` |
-| `ConsoleShim.c` / `.h` | SimpleTextIn, SimpleTextInEx and SimpleTextOut backed by the SSH channel |
-| `uefi.h` | minimal UEFI type and protocol definitions, just what this project needs |
-| `uefirt.c` / `.h` | globals, tiny `Print`, allocation, entropy, the C library subset wolfCrypt wants |
-| `include/` | freestanding `string.h`, `stdlib.h`, `ctype.h` and friends for the UEFI build |
-| `user_settings.h` | wolfCrypt configuration for the freestanding build |
-| `config.h` | defaults: port, user, password, nested Shell options |
-| `hostkey.h` | generated ed25519 host key seed, created by `genkey.py` on first build |
-| `build.cmd` | builds `build\SshShell.efi` |
-| `test/` | native Windows harness that runs `ssh.c` against real SSH clients |
-| `SshShell.inf` | leftover from the EDK2 sketch, not used by this build |
-
-## Build
-
-Requirements: clang and lld-link (LLVM 18 or newer, the UEFI target must exist) and python 3 on PATH. wolfSSL 5.9.2 source is expected at `..\wolfssl-5.9.2` (edit `WOLF` in `build.cmd` otherwise).
+## How to Run
+**Download the binaries (sshd.efi and sshd.man) from the release section**
 
 ```
-build.cmd
+sshd.efi [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d] [-v]
+
+sshd.efi -p 22 -u username -w pasword
+```
+Connect from a ssh client with `ssh username@ipv4 -p port` as usual.
+Example: `C:\ssh admin@192.168.50.18 -p 22`
+
+Defaults are:
+- port `22`
+- user `admin` 
+- password `1234`,
+- nested Shell gets `-nostartup`
+- if the shell is in PATH (usually is), setting shell is not needed, unless you want some different shell.
+
+### Other options
+- **For help**: type `sshd.efi -h` or `sshd.efi --help` or `sshd -?`
+    - Note: that for the `sshd -?` help to work, both the sshd.man and sshd.efi needs to be in the same folder. It's really just for conforming to inbuilt binaries, other help options works fine.
+- **For version** type `sshd -v`
+- **For debugging** use the flag `-d`
+- **To stop** use `ESC` or `q` key from the UEFI shell while waiting for a connection, or if the connection isn't successful. 
+    - Once a connection has been made, use the client to `exit`. you cannot exit from the EFI shell once a client has initiated connection.
+    - To make reconnection easy, the server runs continously, when you exit from the client. Press q in the efi shell to close it once no client is connected. 
+- **To read startup.nsh** use the option
+- It is a good idea to keep the two .efi files somewhere that's already in path, so you dont have to type .efi after sshd every time you want it to run. `fs0:\EFI\Boot\` is usally in path.
+- **Load order** If you do not specify a shell they are loaded in this order (whatever is found first)
+    1.  Embedded shell in firmware volume (standard ShellPkg file GUID, works on OVMF and most EDK2 firmwares)
+    2. `Shell.efi` next to `sshd.efi` 
+    3. `shellx64.efi` next to `sshd.efi` 
+    4.`\Shell.efi`, 
+    5. `\shellx64.efi`,
+    6. `\EFI\Shell.efi`, 
+    7.`\EFI\shellx64.efi`,
+    8. `\EFI\Boot\Shell.efi`,
+    9. `\EFI\Boot\shellx64.efi`,
+    10. `\EFI\Tools\Shell.efi`
+- Algorithms offered: `curve25519-sha256` (plus the `@libssh.org` alias), `ssh-ed25519`, `aes128-ctr` / `aes192-ctr` / `aes256-ctr`, `hmac-sha2-256` / `hmac-sha2-512`, no compression.
+
+### Networking must be set
+NOTE: ipv4 Networking must be up before the listener can bind. 
+From the Shell on the target:
+`ifconfig -l` will show your ip, if it works
+
+```
+FS0:\> ifconfig -s eth0 dhcp
+FS0:\> ifconfig -r
+FS0:\> ifconfig -l
 ```
 
-The first run writes `hostkey.h` with a random seed. Keep that file so clients see a stable host key, and keep it private. The server prints the SHA256 fingerprint on start so you can compare it with what the client shows.
-
-Change the defaults in `config.h` (user, password, port) and rebuild, or override them on the command line.
-
-## Run
-
-Networking must be up before the listener can bind. From the Shell on the target:
-
-```
-Shell> ifconfig -s eth0 dhcp
-Shell> SshShell.efi
-```
-
-Options:
-
-```
-SshShell.efi [-p port] [-u user] [-w password] [-s \path\Shell.efi] [-o "shell options"] [-d]
-```
-
-Defaults are port 22, user `admin`, password `admin`, and the nested Shell gets `-nostartup`. `-d` traces every packet and TCP transfer on the local console, useful when a client hangs. Press ESC or `q` on the local console while the server is waiting for a client to stop it.
-
-From a workstation:
-
-```
-ssh admin@<ip>
-```
-
-Algorithms offered: `curve25519-sha256` (plus the `@libssh.org` alias), `ssh-ed25519`, `aes128-ctr` / `aes192-ctr` / `aes256-ctr`, `hmac-sha2-256` / `hmac-sha2-512`, no compression.
-
-### Where the nested Shell comes from
-
-1. `-s` path if given
-2. the Shell embedded in a firmware volume (standard ShellPkg file GUID, works on OVMF and most EDK2 firmwares)
-3. files on the volume `SshShell.efi` was loaded from, in this order: `Shell.efi` and `shellx64.efi` next to `SshShell.efi`, then `\Shell.efi`, `\shellx64.efi`, `\EFI\Shell.efi`, `\EFI\shellx64.efi`, `\EFI\Boot\Shell.efi`, `\EFI\Boot\shellx64.efi`, `\EFI\Tools\Shell.efi`
-
-Hyper-V firmware has no Shell in its volumes, so on that VM the file fallback is what gets used.
-
+you can also run `ifconfig -?` to show help on more settings. 
 
 ## Limitations
-
-- Password auth only, one user. Public key auth is not implemented.
+- Password auth only, one user.
 - One session per connection, one connection at a time. Other clients wait in the TCP backlog.
 - Rekeying initiated by the client is handled. The server never initiates one.
-- Colors are mapped to the 16 ANSI colors, nothing fancier. Non BMP characters are dropped on input.
+- Colors are mapped to the 16 ANSI colors, nothing fancier. 
+- Non BMP characters are dropped on input.
 - The host key seed lives in the binary. Anyone with the .efi can extract it.
-- Not hardened against a hostile network. Use on a lab network.
+- Not hardened against a hostile network. For hobby local network use only.
 
 
 ## AI Use
-
 Co-Authored by Anthropic Claude Fable 5.1 <claude@anthropic.com>
 
-## Production use
-**IMPORTANT**: If building from source, use the genkey.py to generate a new hostkey.h file, do not use the committed one.
+## License
+wolfssl is a dependency in this project. You must comply to it's license as well, if you use this project.

@@ -5,8 +5,9 @@
 
 #define SSH_DEFAULT_PORT     22
 #define SSH_DEFAULT_USER     "admin"
-#define SSH_DEFAULT_PASS     "admin"
-#define SSH_SERVER_VERSION   "SSH-2.0-UefiSshShell_0.1"
+#define SSH_DEFAULT_PASS     "1234"
+#define SSH_APP_VERSION      "1.1"
+#define SSH_SERVER_VERSION   "SSH-2.0-UefiSshd_" SSH_APP_VERSION
 
 /* Passed to the nested Shell as its load options. Empty string means none. */
 #define SSH_DEFAULT_SHELL_OPTS "-nostartup"
